@@ -1,11 +1,15 @@
 package task
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -74,7 +78,7 @@ func (r *Upload) Do(ctx context.Context, chResult chan interface{}) error {
 		Auth: []ssh.AuthMethod{
 			ssh.PublicKeys(sshKey),
 		},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: ctx.Value("sshHostKeyCallback").(ssh.HostKeyCallback),
 		Timeout:         time.Duration(ctx.Value("timeout").(int)) * time.Second,
 	}
 	sshClient, err := ssh.Dial("tcp", ctx.Value("sshServer").(string), sshConfig)
@@ -95,6 +99,26 @@ func (r *Upload) Do(ctx context.Context, chResult chan interface{}) error {
 	log.Printf("uploaded %s (errors:%d; took:%.2fs)", r.FileName, r.NoError, time.Since(now).Seconds())
 
 	return nil
+}
+
+// PinHostKeyCallback trusts first ssh host key it sees and rejects any other key afterwards.
+// Pinned key lives in memory only, it is re-learned after restart.
+func PinHostKeyCallback() ssh.HostKeyCallback {
+	var mu sync.Mutex
+	var pinned ssh.PublicKey
+	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if pinned == nil {
+			pinned = key
+			log.Printf("pinned ssh host key for %s: %s", hostname, ssh.FingerprintSHA256(key))
+			return nil
+		}
+		if !bytes.Equal(pinned.Marshal(), key.Marshal()) {
+			return fmt.Errorf("ssh host key mismatch for %s: got %s, pinned %s", hostname, ssh.FingerprintSHA256(key), ssh.FingerprintSHA256(pinned))
+		}
+		return nil
+	}
 }
 
 func readSSHAuthKey(keyName string) (ssh.Signer, error) {

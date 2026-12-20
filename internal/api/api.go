@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"regexp"
 
 	"recorder/internal/pool"
 	"recorder/internal/task"
@@ -61,6 +62,9 @@ func healthHandler(workingPools map[string]*pool.Pool) func(http.ResponseWriter,
 	}
 }
 
+// nameRegexp limits prefix and cam_name to characters safe for file and directory names.
+var nameRegexp = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
 // apiRecordRequest describes API request used to start recording.
 type apiRecordRequest struct {
 	Stream  string `json:"stream"`
@@ -80,6 +84,12 @@ func (req *apiRecordRequest) Bind(r *http.Request) error {
 	}
 	if req.Prefix == "" {
 		req.Prefix = "unknown"
+	}
+	if !nameRegexp.MatchString(req.CamName) {
+		return fmt.Errorf("cam_name contains invalid characters")
+	}
+	if !nameRegexp.MatchString(req.Prefix) {
+		return fmt.Errorf("prefix contains invalid characters")
 	}
 	if req.Length < 5 {
 		req.Length = 5

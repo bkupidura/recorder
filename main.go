@@ -10,12 +10,17 @@ import (
 	"recorder/internal/metric"
 	"recorder/internal/pool"
 	"recorder/internal/task"
+
+	ffmpeg "github.com/u2takey/ffmpeg-go"
 )
 
 // main will start recorder.
 func main() {
 	log.SetFlags(log.Ldate | log.Ltime | log.Llongfile)
 	log.Printf("starting recorder")
+
+	// ffmpeg-go logs full command line, including stream credentials.
+	ffmpeg.LogCompiledCommand = false
 
 	config, err := getConfig()
 	if err != nil {
@@ -33,6 +38,7 @@ func main() {
 	ctxUpload = context.WithValue(ctxUpload, "sshUser", config.GetString("ssh.user"))
 	ctxUpload = context.WithValue(ctxUpload, "sshKey", config.GetString("ssh.key"))
 	ctxUpload = context.WithValue(ctxUpload, "sshServer", config.GetString("ssh.server"))
+	ctxUpload = context.WithValue(ctxUpload, "sshHostKeyCallback", task.PinHostKeyCallback())
 	ctxUpload = context.WithValue(ctxUpload, "timeout", config.GetInt("upload.timeout"))
 	ctxUpload = context.WithValue(ctxUpload, "maxError", config.GetInt("upload.max_errors"))
 

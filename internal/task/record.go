@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
@@ -50,7 +51,7 @@ type MultipleRecordResult struct {
 }
 
 func (r *Record) Do(ctx context.Context, chResult chan interface{}) error {
-	log.Printf("recording stream:%s; burst:%d; length:%d; cam_name:%s, prefix:%s", r.Stream, r.Burst, r.Length, r.CamName, r.Prefix)
+	log.Printf("recording stream:%s; burst:%d; length:%d; cam_name:%s, prefix:%s", redactStream(r.Stream), r.Burst, r.Length, r.CamName, r.Prefix)
 
 	var wg sync.WaitGroup
 	var parts []string
@@ -112,6 +113,15 @@ func (r *Record) Do(ctx context.Context, chResult chan interface{}) error {
 	}
 
 	return nil
+}
+
+// redactStream hides password embedded in stream url.
+func redactStream(stream string) string {
+	u, err := url.Parse(stream)
+	if err != nil {
+		return "<unparsable>"
+	}
+	return u.Redacted()
 }
 
 func ffmpegRecord(stream, outputFile string, inputArgs map[string]string, outputArgs map[string]string, length int64) error {

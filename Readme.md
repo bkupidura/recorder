@@ -85,6 +85,8 @@ curl -v localhost:8080/api/record \
     -d '{"stream": "rtsp://user:password@cam1/Streaming/Channels/101?transportmode=unicast&profile=Profile_1&tcp", "burst": 3, "cam_name": "cam1", "prefix": "example", "length": 10}'
 ```
 
+`prefix` and `cam_name` may contain only letters, digits, `_` and `-`.
+
 ### Burst
 If you provide `burst` parameters in request JSON - recorder will create multiple videos. It can be useful to upload recording to remote server as fast as possible (upload multiple small files instead of one long).
 
@@ -258,6 +260,8 @@ By default all endpoints are available without authentication, if you want to en
 
 ## SFTP configuration
 Recorder is uploading videos to remote sftp server, here are some hints how to configure sshd.
+
+Remote server host key is pinned in memory on first connection after recorder start. Later connections presenting different host key are rejected until recorder is restarted.
 
 sshd_config:
 ```

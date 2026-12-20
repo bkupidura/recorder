@@ -272,6 +272,30 @@ func TestFFMEGRecord(t *testing.T) {
 	}
 }
 
+func TestRedactStream(t *testing.T) {
+	tests := []struct {
+		inputStream    string
+		expectedStream string
+	}{
+		{
+			inputStream:    "rtsp://user:password@10.0.0.10:554/Streaming/Channels/101",
+			expectedStream: "rtsp://user:xxxxx@10.0.0.10:554/Streaming/Channels/101",
+		},
+		{
+			inputStream:    "rtsp://10.0.0.10:554/Streaming/Channels/101",
+			expectedStream: "rtsp://10.0.0.10:554/Streaming/Channels/101",
+		},
+		{
+			inputStream:    "rtsp://user:pass%zz@10.0.0.10:554/",
+			expectedStream: "<unparsable>",
+		},
+	}
+
+	for _, test := range tests {
+		require.Equal(t, test.expectedStream, redactStream(test.inputStream))
+	}
+}
+
 func createTestVideo(outputFile string) error {
 	err := ffmpeg.Input("testsrc=duration=5:size=qcif:rate=10", ffmpeg.KwArgs{"f": "lavfi"}).
 		Output(outputFile).

@@ -95,6 +95,18 @@ func TestRecordHandler(t *testing.T) {
 			expectedError: "stream url is required",
 		},
 		{
+			inputRequest:  map[string]interface{}{"stream": "TestRecordHandler", "cam_name": "/../../cam1"},
+			inputPoolOpts: &pool.Options{},
+			expectedCode:  http.StatusBadRequest,
+			expectedError: "cam_name contains invalid characters",
+		},
+		{
+			inputRequest:  map[string]interface{}{"stream": "TestRecordHandler", "prefix": ".."},
+			inputPoolOpts: &pool.Options{},
+			expectedCode:  http.StatusBadRequest,
+			expectedError: "prefix contains invalid characters",
+		},
+		{
 			inputRequest:  map[string]interface{}{"stream": "TestRecordHandler"},
 			inputPoolOpts: &pool.Options{},
 			expectedCode:  http.StatusInternalServerError,
@@ -149,6 +161,28 @@ func TestRecordHandler(t *testing.T) {
 				require.Equal(t, test.expectedError, resp["error"])
 			}
 		}
+	}
+}
+
+func TestNameRegexp(t *testing.T) {
+	tests := []struct {
+		inputName     string
+		expectedValid bool
+	}{
+		{inputName: "cam1_main-door", expectedValid: true},
+		{inputName: ""},
+		{inputName: "."},
+		{inputName: ".."},
+		{inputName: "cam1.main"},
+		{inputName: "../data"},
+		{inputName: "a/b"},
+		{inputName: "a\\b"},
+		{inputName: "front door"},
+		{inputName: "cam1\nfile"},
+	}
+
+	for _, test := range tests {
+		require.Equal(t, test.expectedValid, nameRegexp.MatchString(test.inputName))
 	}
 }
 

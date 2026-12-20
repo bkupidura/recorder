@@ -2,6 +2,7 @@ package task
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -236,6 +237,7 @@ func TestUploadDo(t *testing.T) {
 			inputCtxFunc: func() context.Context {
 				ctx := context.Background()
 				ctx = context.WithValue(ctx, "sshKey", filepath.Join(outputPath, "id_rsa"))
+				ctx = context.WithValue(ctx, "sshHostKeyCallback", PinHostKeyCallback())
 				ctx = context.WithValue(ctx, "sshUser", "recorder")
 				ctx = context.WithValue(ctx, "sshServer", "127.0.0.1:2223")
 				ctx = context.WithValue(ctx, "maxError", 30)
@@ -267,6 +269,7 @@ func TestUploadDo(t *testing.T) {
 			inputCtxFunc: func() context.Context {
 				ctx := context.Background()
 				ctx = context.WithValue(ctx, "sshKey", filepath.Join(outputPath, "id_rsa"))
+				ctx = context.WithValue(ctx, "sshHostKeyCallback", PinHostKeyCallback())
 				ctx = context.WithValue(ctx, "sshUser", "recorder")
 				ctx = context.WithValue(ctx, "sshServer", sshServerAddr)
 				ctx = context.WithValue(ctx, "maxError", 30)
@@ -298,6 +301,7 @@ func TestUploadDo(t *testing.T) {
 			inputCtxFunc: func() context.Context {
 				ctx := context.Background()
 				ctx = context.WithValue(ctx, "sshKey", filepath.Join(outputPath, "id_rsa"))
+				ctx = context.WithValue(ctx, "sshHostKeyCallback", PinHostKeyCallback())
 				ctx = context.WithValue(ctx, "sshUser", "recorder")
 				ctx = context.WithValue(ctx, "sshServer", sshServerAddr)
 				ctx = context.WithValue(ctx, "maxError", 30)
@@ -351,6 +355,48 @@ func TestUploadDo(t *testing.T) {
 		for _, expectedResult := range test.expectedResults {
 			result := <-test.inputChResult
 			require.Equal(t, expectedResult, result)
+		}
+	}
+}
+
+func TestPinHostKeyCallback(t *testing.T) {
+	newKey := func() ssh.PublicKey {
+		pub, _, err := ed25519.GenerateKey(rand.Reader)
+		require.Nil(t, err)
+		key, err := ssh.NewPublicKey(pub)
+		require.Nil(t, err)
+		return key
+	}
+	pinnedKey := newKey()
+	otherKey := newKey()
+
+	tests := []struct {
+		inputKey    ssh.PublicKey
+		expectedErr string
+	}{
+		{
+			inputKey: pinnedKey,
+		},
+		{
+			inputKey: pinnedKey,
+		},
+		{
+			inputKey:    otherKey,
+			expectedErr: fmt.Sprintf("ssh host key mismatch for server:22: got %s, pinned %s", ssh.FingerprintSHA256(otherKey), ssh.FingerprintSHA256(pinnedKey)),
+		},
+		{
+			inputKey: pinnedKey,
+		},
+	}
+
+	callback := PinHostKeyCallback()
+
+	for _, test := range tests {
+		err := callback("server:22", nil, test.inputKey)
+		if test.expectedErr != "" {
+			require.Equal(t, test.expectedErr, err.Error())
+		} else {
+			require.Nil(t, err)
 		}
 	}
 }
